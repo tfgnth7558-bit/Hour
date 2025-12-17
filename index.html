@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>마지막 열차는 도착하지 않았다</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+    body { margin:0; background:#080911; color:#eee; font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif; line-height: 1.8; }
+    #game { max-width:850px; margin:auto; padding:20px; }
+    #name { font-weight:bold; color:#fdb827; margin-bottom:12px; font-size: 1.6em; border-bottom: 2px solid #444; padding-bottom: 8px; min-height: 1.6em; }
+    #status { margin-bottom:15px; font-size:0.95em; color:#888; letter-spacing: 1px; }
+    #text { white-space:pre-line; line-height:2.1; min-height:450px; font-size: 1.18em; background: #111325; padding: 40px; border-radius: 15px; box-shadow: 0 15px 40px rgba(0, 0, 0, 0.8); margin-bottom: 25px; border: 1px solid #22253f; transition: 0.5s; overflow-y: auto; }
+    .choice button { width:100%; margin:12px 0; padding:20px; background:#2a2f4a; color:#fff; border:none; font-size:1.1em; border-radius: 10px; transition: 0.3s; cursor: pointer; text-align: left; border-left: 5px solid transparent; }
+    .choice button:hover { background:#3d446b; border-left: 5px solid #fdb827; padding-left: 35px; }
+    .highlight { color: #fdb827; font-weight: bold; }
+</style>
+</head>
+<body>
+<div id="game">
+    <div id="status"></div>
+    <div id="name"></div>
+    <div id="text"></div>
+    <div class="choice" id="choices"></div>
+</div>
+
+<script>
+let state = {
+    day: 1, hp: 100,
+    romance: { 현상: 0, 민재: 0, 승빈: 0, 유화: 0 },
+    clues: [], suspicion: 0,
+    scene: "prologue", protagonist: "채하"
+};
+
+function getStatusMessage() {
+    return `정적의 시간... | 정신력 ${state.hp}% | 안개 속의 시선들...`;
+}
+
+function addClue(clue) {
+    if(!state.clues.includes(clue)) state.clues.push(clue);
+}
+
+const scenes = {
+    prologue: {
+        name: "📖 11시 59분",
+        text: `세상이 멈췄습니다. 낡은 역의 대형 시계는 밤 11시 59분에서 더 이상 움직이지 않습니다. 누군가 이 밤을 강제로 붙잡고 있습니다. 당신의 발걸음이 이 정적의 끝을 결정합니다.`,
+        choices: [["눈을 뜬다.", "intro"]]
+    },
+
+    intro: {
+        name: "⌛ 정적의 시작",
+        text: `${state.protagonist}, 당신은 오늘도 벤치에서 일어납니다. 공기는 차갑고, 시계 태엽 소리는 들리지 않습니다. 오직 당신의 심장 소리만이 고요를 깨웁니다.`,
+        choices: [["승강장으로 향한다", "day_start"]]
+    },
+
+    day_start: {
+        name: "🌅 역의 승강장",
+        text: () => `시간이 멈춘 역 안입니다. 낯익은 그림자들이 저마다의 자리에 서 있습니다.`,
+        choices: () => [
+            ["누군가 서 있는 곳으로 향한다", "char_day"],
+            ["희미한 전등이 켜진 작은 카페로 들어간다", "yu_day"],
+            ["역무실과 구석진 곳들을 조사한다", "investigate_hub"],
+            ["결전의 밤을 기다린다.", "night"]
+        ]
+    },
+
+    char_day: {
+        name: "👤 조우",
+        text: `세 남자가 각기 다른 분위기를 풍기며 당신을 바라봅니다.`,
+        choices: () => [
+            ["단정하고 묵직한 공기가 흐르는 남자에게", "hyeon_day"],
+            ["어딘지 초조해 보이는 소꿉친구에게", "min_day"],
+            ["햇살 같은 미소를 짓고 있는 남자에게", "seung_day"],
+            ["돌아간다", "day_start"]
+        ]
+    },
+
+    hyeon_day: {
+        name: "침묵의 무게",
+        text: () => {
+            let r = state.romance.현상;
+            if(r >= 12) return `“(당신의 코트 깃을 정돈해주며) ${state.protagonist}씨, 저는 이제껏 감정을 절제하는 것만이 미덕이라 배웠습니다. 그런데 당신 앞에서는 자꾸 어린애처럼 조급해지는군요. 우리 사이의 시간이 무색할 만큼, 당신이 없는 내일은 상상조차 하기 싫어집니다.”`;
+            if(r >= 8) return `“혼자 있는 게 익숙했는데, 어느새 당신의 자리를 비워두게 되네요. 나이 차이가 나는 저를 불편해하지 않아 줘서 고맙습니다.”`;
+            if(r >= 4) return `“잠깐 옆에 앉아도 될까요? 당신과 대화하다 보면 이 지옥 같은 루프 속에서도 숨을 쉴 수 있을 것 같습니다.”`;
+            return `“반갑습니다. 이곳은 위험하니 제 옆에 계시는 게 좋을 겁니다. 길을 잃지 않게 조심하세요.”`;
+        },
+        effect() { state.romance.현상 += 4; },
+        choices: [["그의 곁에 머문다", "day_start"]]
+    },
+
+    min_day: {
+        name: "익숙한 열기",
+        text: () => {
+            let r = state.romance.민재;
+            if(r >= 12) return `“(낮게 가라앉은 목소리로) ...채하야. 나 진짜 미치겠어. 네가 딴 놈들 사이에서 웃을 때마다 내 세상은 무너져. 우리 평생은 전부 너였는데, 넌 왜 자꾸 딴 데를 봐? 제발 나만 봐줘.”`;
+            if(r >= 8) return `“야, 너 저 아저씨나 가식적인 놈이랑 무슨 얘길 그렇게 해? 내 말 좀 들어. 여긴 우리 둘밖에 없어야 한다고. 넌 내 옆에 있을 때 제일 안전해.”`;
+            if(r >= 4) return `“뭐야, 오늘따라 예뻐 보이네? 이리 와, 나랑 놀자니까. 내가 맛있는 거 숨겨놨어.”`;
+            return `“어이, 채하! 정신 차려! 멍하니 있지 말고 나랑 놀자. 여긴 나 말고 다 가짜야, 알지?”`;
+        },
+        effect() { state.romance.민재 += 4; },
+        choices: [["그의 장난을 받아준다", "day_start"]]
+    },
+
+    seung_day: {
+        name: "다정한 균열",
+        text: () => {
+            let r = state.romance.승빈;
+            if(state.clues.includes("범인")) return `“(동공이 흔들리며) 왜... 왜 자꾸 나한테 오는 거야? 제발 아무것도 찾지 마! 당신이 진실을 알면 날 떠날 거잖아.”`;
+            if(r >= 12) return `“채하야, 난 널 위해서라면 뭐든 할 수 있어. 이 세상이 영원히 멈춘다 해도, 너만 내 곁에 있으면 난 그걸로 충분해. 우리만 믿으면 안 될까?”`;
+            if(r >= 8) return `“오늘따라 기운이 없네. 내가 따뜻한 커피라도 가져올까? 채하 네가 웃는 모습이 보고 싶어.”`;
+            return `“안녕! 난 승빈이야. 모르는 게 있으면 나한테 물어봐. 내가 이 역에 대해 잘 알거든.”`;
+        },
+        effect() { state.romance.승빈 += 4; state.suspicion++; },
+        choices: [["그의 호의에 미소짓는다", "day_start"]]
+    },
+
+    yu_day: {
+        name: "쉼터 '메모리'",
+        text: () => `“어서 오세요, 채하 씨. 이곳에서라면 잠시 긴장을 푸셔도 좋아요.”`,
+        effect() { state.romance.유화 += 4; state.hp = Math.min(100, state.hp + 20); },
+        choices: [["비밀을 묻는다", "yu_talk"], ["돌아간다", "day_start"]]
+    },
+    yu_talk: {
+        name: "조용한 경고",
+        text: `“시간을 가두고 있는 자는 가장 친절한 얼굴을 하고 있을 거예요. 방송실로 가는 길을 조심하세요.”`,
+        effect() { addClue("유화의 조언"); },
+        choices: [["돌아간다", "day_start"]]
+    },
+
+    investigate_hub: {
+        name: "조사",
+        text: "역 안의 여러 곳을 살핍니다. 어디를 조사하시겠습니까?",
+        choices: [
+            ["잠겨있는 역무실", "extra_staff"],
+            ["어두운 승강장 구석", "solo_day"],
+            ["돌아간다", "day_start"]
+        ]
+    },
+
+    extra_staff: {
+        name: "역무실",
+        text: `캐비닛 안에서 낡은 일지를 발견했습니다. '시간을 멈추는 매듭은 방송실에 있다.'`,
+        effect() { addClue("방송실"); },
+        choices: [["돌아간다", "investigate_hub"]]
+    },
+    solo_day: {
+        name: "구석진 곳",
+        text: `누군가 쓴 일기장 조각을 발견했습니다. '헤어지기 싫어 세상을 멈췄다.'`,
+        effect() { addClue("진실"); },
+        choices: [["돌아간다", "investigate_hub"]]
+    },
+
+    night: {
+        name: "🌑 11시 59분",
+        text: `결정의 순간입니다. 정적을 깨고 내일로 가겠습니까?`,
+        choices: [
+            ["진실이 숨겨진 방송실로 향한다", "boss"],
+            ["운명의 시계 앞에서 선다", "ending_check"]
+        ]
+    },
+
+    boss: {
+        name: "방송실",
+        text: `거대한 시계 태엽 앞에 선 상냥했던 남자. \n“...나를 미워해도 좋아. 하지만 나가지 마. 나가면 우린 다시는 못 보잖아!”`,
+        effect() { addClue("범인"); },
+        choices: [["도망치듯 돌아나온다", "night"]]
+    },
+
+    ending_check: {
+        name: "⌛ 운명의 매듭",
+        text: `어떤 온기를 선택하시겠습니까?`,
+        choices: [
+            ["묵직하고 단단한 품으로", "end_hyeon"],
+            ["뜨겁고 집요한 손으로", "end_min"],
+            ["상냥함 뒤에 슬픔을 감춘 그에게", "end_seung_branch"],
+            ["고요한 동행자가 기다리는 카페로", "end_yu"],
+            ["그 누구도 아닌, 홀로 차가운 새벽으로", "end_escape"]
+        ]
+    },
+
+    // --- 6개의 소설형 엔딩 ---
+
+    end_hyeon: {
+        name: "엔딩: 영원의 버팀목",
+        text: () => state.romance.현상 >= 20 ? `당신은 그에게 다가가 떨리는 손으로 그의 허리를 안았습니다. 그는 잠시 얼어붙은 듯 멈춰 있다가, 이내 당신의 등을 커다란 손으로 부드럽게 감싸 안았습니다. \n\n“채하 씨… 저는 인생의 황혼기가 다가온다고 생각하며 무미건조하게 살았습니다. 그런데 당신이 제 멈춰버린 심장을 뛰게 했습니다. 우리 사이의 세월을 뛰어넘어 당신을 만난 건 이 기이한 역이 제게 준 마지막 기회일지도 모르겠군요.” \n\n그는 당신을 더 세게 끌어안으며 당신의 머리칼에 가만히 얼굴을 묻었습니다. 그의 진심 어린 고백이 공기 중에 퍼지자, 멈췄던 시계 바늘이 비명을 지르며 정각 12시를 가리켰습니다. 눈을 떴을 때, 당신은 벚꽃이 흩날리는 어느 봄날의 기차역에 서 있었습니다. 당신의 옆에는 그가 당신의 손을 꼭 쥔 채, 처음 보는 환한 미소를 짓고 있었습니다.` : `그의 마음을 열기엔 아직 시간이 더 필요합니다.`,
+        choices: [["다시 루프로", "prologue"]]
+    },
+
+    end_min: {
+        name: "엔딩: 뒤틀린 낙원",
+        text: () => state.romance.민재 >= 20 ? `당신이 그의 손을 잡고 가슴에 기대자, 그는 짐승처럼 거칠게 숨을 몰아쉬며 당신을 으스러지도록 안았습니다. 동갑내기인 그의 심장 박동이 당신의 등까지 전달될 만큼 강렬했습니다. \n\n“...이제야 봐주네. 채하야, 나 진짜 죽는 줄 알았어. 네가 딴 놈들 사이에서 웃을 때마다 내 세상은 무너지고 있었어. 우리 태어날 때부터 지금까지 늘 함께였잖아. 나, 평생 동안 너만 바라봤어. 네가 없는 내일 같은 건 필요 없어. 여기 그냥 있자. 나랑 같이, 영원히… 아무도 우리 사이 방해 못 하게 내가 다 막아줄게.” \n\n그는 당신의 어깨에 고개를 묻고 아이처럼 흐느꼈습니다. 그의 집착 어린 미련이 시계를 꽁꽁 묶어버렸고, 역은 루프의 끝에서 더 이상 움직이지 않았습니다. 당신은 그의 뜨거운 체온 속에서 기묘한 평온함을 느꼈습니다.` : `그의 집착은 아직 당신을 온전히 가두지 못했습니다.`,
+        choices: [["다시 루프로", "prologue"]]
+    },
+
+    end_seung_branch: {
+        name: "마지막 대면",
+        text: "그의 상냥함은 거짓이었습니다. 당신은 어떤 길을 택하겠습니까?",
+        choices: () => {
+            let c = [["그의 죄까지 안아주고 곁을 지킨다", "end_seung_love"]];
+            if(state.clues.includes("범인")) c.push(["이 거짓된 환상을 부수고 심판을 받게 한다", "end_seung_justice"]);
+            return c;
+        }
+    },
+
+    end_seung_love: {
+        name: "엔딩: 속죄의 새벽",
+        text: () => state.romance.승빈 >= 15 ? `당신은 모든 진실을 알면서도 그의 떨리는 손을 잡아주었습니다. 그는 죄책감에 고개를 들지 못하다가, 당신의 따뜻한 포옹에 결국 무너져 내렸습니다. \n\n“채하야... 왜 나 같은 놈을... 미워하지 않는 거야? 사실 난, 나가는 게 두려웠어. 나가면 다시 평범한 타인이 될까 봐... 그게 너무 무서워서 세상을 멈췄어. 미안해, 채하야.” \n\n그의 눈물이 시계 장치에 스며들자 기괴한 기계음이 멈추고 환한 빛이 쏟아졌습니다. 역의 환영은 모래성처럼 무너졌고, 당신은 다시 현실의 병실에서 눈을 떴습니다. 며칠 뒤, 퇴원하는 길에 당신은 당신을 부르는 낯익은 목소리에 뒤를 돌아보았습니다. 그곳엔 꽃다발을 든 그가 수줍은 미소를 지으며 서 있었습니다. "채하야, 드디어 다시 만났네."` : `사랑만으로는 그의 죄를 덮을 수 없습니다.`,
+        choices: [["다시 루프로", "prologue"]]
+    },
+
+    end_seung_justice: {
+        name: "엔딩: 정의의 심판",
+        text: `당신은 그의 손을 차갑게 뿌리쳤습니다. 그리고 방송실의 마이크를 잡고, 이 역을 지탱하던 미련의 매듭을 하나하나 논리적으로 풀어헤치기 시작했습니다. \n\n“이건 사랑이 아니야. 그저 이기적인 감옥일 뿐이지.” \n\n당신의 선언과 함께 역의 공간이 일그러지기 시작했습니다. 11시 59분에 멈춰있던 시계 바늘이 마침내 12시를 향해 넘어갔고, 그는 그림자 속으로 빨려 들어갔습니다. 눈을 떴을 때, 당신은 차가운 경찰서 진술실에 앉아 있었습니다. 당신의 제보로 감금 미수 혐의로 체포된 그는 법의 심판을 받게 되었고, 당신은 비로소 사랑이라는 이름의 감옥에서 완전히 탈출하여 눈부신 아침 햇살을 마주하게 되었습니다.`,
+        choices: [["다시 루프로", "prologue"]]
+    },
+
+    end_yu: {
+        name: "엔딩: 고요한 동행",
+        text: () => state.romance.유화 >= 15 ? `그녀는 빙긋이 웃으며 당신에게 따뜻한 차가 담긴 텀블러를 건넸습니다. \n\n“이곳의 기억은 제가 다 마셔버릴게요. 채하 씨는 그저 뒤를 돌아보지 말고 저 빛을 향해 걸어가세요.” \n\n당신은 그녀의 손을 잡고 어두운 승강장을 가로질러 나갔습니다. 당신을 붙잡으려던 남자들의 목소리는 그녀가 펼친 은은한 향기 속에 묻혀 들리지 않았습니다. 어느덧 눈앞에 펼쳐진 현실의 풍경 속에서, 당신은 홀로 서 있었지만 외롭지 않았습니다. 당신의 코트 주머니 속엔 그녀가 준 텀블러가 여전히 따스한 온기를 머금고 있었으니까요. 당신은 이제 그녀의 희생으로 얻은 자유로운 삶을 시작합니다.` : `그녀와의 유대가 부족합니다.`,
+        choices: [["다시 루프로", "prologue"]]
+    },
+
+    end_escape: {
+        name: "엔딩: 새벽의 탈출자",
+        text: () => state.clues.length >= 2 ? `당신은 누구의 손도 잡지 않았습니다. 사랑이라는 이름으로 포장된 집착과 미련이 이 뒤틀린 세상을 지탱하고 있음을 간파했기 때문입니다. 당신은 모든 감정을 차단한 채, 홀로 시계 바늘을 12시 방향으로 힘껏 돌려버렸습니다. \n\n“이 지독한 꿈에서 깰 시간이야. 모두가 제자리로 돌아가야 해.” \n\n당신의 단호한 목소리와 함께 역 전체가 유리 파편처럼 깨져 나갔습니다. 당신을 붙잡으려던 환영들은 비명을 지르며 어둠 속으로 사라졌습니다. 당신은 홀로 승강장에 서서 도착한 마지막 열차에 몸을 실었습니다. 열차는 어두운 밤을 가로질러 붉은 태양이 떠오르는 지평선을 향해 달려 나갑니다. 당신은 이제 그 누구의 소유도 아닌, 오로지 당신 자신만의 내일을 살아갑니다.` : `진실을 더 찾아야 이곳을 나갈 수 있습니다.`,
+        choices: [["다시 루프로", "prologue"]]
+    }
+};
+
+function render() {
+    const current_s = scenes[state.scene];
+    if (current_s.effect) {
+        current_s.effect();
+    }
+    document.getElementById("name").innerHTML = current_s.name;
+    let t = (typeof current_s.text === "function") ? current_s.text() : current_s.text;
+    document.getElementById("text").innerHTML = t.replace(/\${protagonist}/g, state.protagonist);
+    document.getElementById("status").innerText = getStatusMessage();
+    const c = document.getElementById("choices");
+    c.innerHTML = "";
+    const current_choices = (typeof current_s.choices === "function") ? current_s.choices() : current_s.choices;
+    current_choices.forEach(ch => {
+        const b = document.createElement("button");
+        b.innerHTML = ch[0];
+        b.onclick = () => { state.scene = ch[1]; render(); };
+        c.appendChild(b);
+    });
+}
+render();
+</script>
+</body>
+</html>
